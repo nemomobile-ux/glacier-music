@@ -62,7 +62,7 @@ void AudioFile::loadTags()
 
     QScopedPointer<TagLib::FileRef> tagFile(new TagLib::FileRef(fileuri.toUtf8()));
 
-    if (tagFile->isNull()) {
+    if (tagFile->isNull() || !tagFile->tag()) {
         return;
     }
 
@@ -73,7 +73,10 @@ void AudioFile::loadTags()
     TagLib::String t_genre = tagFile->tag()->genre();
     uint t_track = tagFile->tag()->track();
     uint t_year = tagFile->tag()->year();
-    uint t_length = tagFile->audioProperties()->lengthInSeconds();
+    uint t_length = 0;
+    if (tagFile->audioProperties()) {
+        t_length = tagFile->audioProperties()->lengthInSeconds();
+    }
 
     artist = QString::fromStdWString(t_artist.toCWString());
     album = QString::fromStdWString(t_album.toCWString());
@@ -138,5 +141,9 @@ QImage AudioFile::coverImg()
 
 AudioFile::~AudioFile()
 {
-    mediaFile->close();
+    if (mediaFile) {
+        mediaFile->close();
+        delete mediaFile;
+        mediaFile = nullptr;
+    }
 }
