@@ -22,7 +22,8 @@
 #include <QDir>
 #include <QPluginLoader>
 
-SourcePluginManager::SourcePluginManager()
+SourcePluginManager::SourcePluginManager(QObject* parent)
+    : QObject(parent)
 {
     QDir pluginsDir(QStringLiteral("/usr/lib/glacier-music/plugin/sources"));
     const QStringList pluginsLibList = pluginsDir.entryList(QDir::Files);

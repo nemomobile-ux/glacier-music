@@ -26,7 +26,7 @@
 class GLACIERMUSIC_EXPORT CoverPluginManager : public QObject {
     Q_OBJECT
 public:
-    CoverPluginManager();
+    explicit CoverPluginManager(QObject* parent = nullptr);
     QList<MusicCoverPlugin*> getPlugins() { return m_pluginList; }
 
 signals:

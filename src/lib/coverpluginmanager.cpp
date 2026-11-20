@@ -23,7 +23,8 @@
 #include <QDir>
 #include <QPluginLoader>
 
-CoverPluginManager::CoverPluginManager()
+CoverPluginManager::CoverPluginManager(QObject* parent)
+    : QObject(parent)
 {
     QDir pluginsDir(QStringLiteral("/usr/lib/glacier-music/plugin/cover"));
     const QStringList pluginsLibList = pluginsDir.entryList(QDir::Files);

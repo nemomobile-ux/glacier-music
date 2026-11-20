@@ -26,7 +26,7 @@
 class GLACIERMUSIC_EXPORT SourcePluginManager : public QObject {
     Q_OBJECT
 public:
-    SourcePluginManager();
+    explicit SourcePluginManager(QObject* parent = nullptr);
     QList<MusicSourcePlugin*> getPlugins() { return m_pluginList; }
     MusicSourcePlugin* getPluginById(const QString id);
 
