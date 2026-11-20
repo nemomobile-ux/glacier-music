@@ -20,6 +20,8 @@
 #include "track.h"
 #include "audiofile.h"
 
+#include <QtMath>
+
 Track::Track(const QString file)
     : m_artist("")
     , m_title("")
@@ -30,6 +32,7 @@ Track::Track(const QString file)
     , m_comment("")
     , m_fileName(file)
     , m_length(0)
+    , m_gain(1.0)
     , m_startTime(0)
     , m_endTime(0)
 {
@@ -127,6 +130,17 @@ void Track::setCover(const QImage cover)
 {
     if (!cover.isNull() && cover != m_cover) {
         m_cover = cover;
+        emit trackChanged();
+    }
+}
+
+void Track::setGain(qreal gain)
+{
+    if (gain <= 0.0) {
+        gain = 1.0;
+    }
+    if (!qFuzzyCompare(m_gain, gain)) {
+        m_gain = gain;
         emit trackChanged();
     }
 }

@@ -124,7 +124,7 @@ void LocalSourcePlugin::loadCurrentPlayList()
     QSqlQuery query(db);
 
     const QString queryString = QStringLiteral(
-        "SELECT tracks.fileName FROM playlist "
+        "SELECT tracks.fileName, COALESCE(tracks.gain, 1.0) FROM playlist "
         "INNER JOIN tracks ON playlist.song_id = tracks.id "
         "WHERE time = 0 "
         "ORDER by playlist.id ASC");
@@ -136,6 +136,7 @@ void LocalSourcePlugin::loadCurrentPlayList()
         while (query.next()) {
             Track* track = new Track(query.value(0).toString());
             if (track != nullptr) {
+                track->setGain(query.value(1).toDouble());
                 m_tracksModel->addTrack(track);
             }
         }
@@ -162,7 +163,7 @@ void LocalSourcePlugin::complementPlayList()
         }
 
         query.prepare(QStringLiteral(
-            "SELECT fileName FROM tracks "
+            "SELECT fileName, COALESCE(gain, 1.0) FROM tracks "
             "WHERE filename <> :filename "
             "ORDER BY RANDOM() "
             "LIMIT :limit"));
@@ -175,6 +176,7 @@ void LocalSourcePlugin::complementPlayList()
         } else {
             while (query.next()) {
                 Track* track = new Track(query.value(0).toString());
+                track->setGain(query.value(1).toDouble());
                 m_tracksModel->addTrack(track);
             }
         }

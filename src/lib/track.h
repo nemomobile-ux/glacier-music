@@ -37,6 +37,7 @@ class Track : public QObject {
     Q_PROPERTY(int length READ length CONSTANT)
     Q_PROPERTY(QString comment READ comment WRITE setComment NOTIFY trackChanged)
     Q_PROPERTY(QImage cover READ cover WRITE setCover NOTIFY trackChanged)
+    Q_PROPERTY(qreal gain READ gain WRITE setGain NOTIFY trackChanged)
 
 public:
     explicit Track(const QString file = "");
@@ -50,6 +51,7 @@ public:
     int length() { return m_length; }
     QString comment() { return m_comment; }
     QImage cover() { return m_cover; }
+    qreal gain() const { return m_gain; }
 
     QString getFileName() { return m_fileName; }
 
@@ -62,6 +64,7 @@ public:
     void setComment(const QString comment);
     void setArtistName(const QString name);
     void setCover(const QImage cover);
+    void setGain(qreal gain);
 
 signals:
     void trackFileNotFound();
@@ -78,6 +81,7 @@ private:
     QImage m_cover;
     QString m_fileName;
     int m_length;
+    qreal m_gain;
 
     uint m_startTime;
     uint m_endTime;
