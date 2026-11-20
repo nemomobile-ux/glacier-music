@@ -77,6 +77,7 @@ private slots:
     void onTrackAddedToPlayList(const QModelIndex& parent, int first, int last);
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
 
+private:
     void updateEffectiveVolume();
 
     QSettings* m_settings;
