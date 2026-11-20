@@ -30,11 +30,32 @@
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QThread>
+#include <QUrl>
 
 #include <QtMath>
 
 namespace {
 constexpr double kTargetPeak = 0.9;
+
+QSqlDatabase normalizationDatabase()
+{
+    const QString connectionName = QStringLiteral("loudness-normalizer-%1")
+        .arg(reinterpret_cast<quintptr>(QThread::currentThreadId()), 0, 16);
+
+    QSqlDatabase db;
+    if (QSqlDatabase::contains(connectionName)) {
+        db = QSqlDatabase::database(connectionName);
+    } else {
+        db = QSqlDatabase::addDatabase(QStringLiteral("QSQLITE"), connectionName);
+        db.setDatabaseName(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/db.sql"));
+    }
+
+    if (!db.isOpen()) {
+        db.open();
+    }
+
+    return db;
+}
 }
 
 NormalizationWorker::NormalizationWorker(QObject* parent)
@@ -110,7 +131,7 @@ double NormalizationWorker::analyzePeak(const QString& fileName)
         }
     });
 
-    QObject::connect(&decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::errorOccurred), &loop,
+    QObject::connect(&decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error), &loop,
         [&loop, &hadError, &fileName](QAudioDecoder::Error) {
             hadError = true;
             qWarning() << "Normalization decode error for" << fileName;
@@ -133,7 +154,13 @@ double NormalizationWorker::analyzePeak(const QString& fileName)
 
 void NormalizationWorker::normalizeCollection()
 {
-    QSqlDatabase db = dbAdapter::instance().getDatabase();
+    QSqlDatabase db = normalizationDatabase();
+    if (!db.isValid() || !db.isOpen()) {
+        emit errorOccurred(QStringLiteral("Cannot open music database"));
+        emit finished();
+        return;
+    }
+
     QSqlQuery query(db);
     if (!query.exec(QStringLiteral("SELECT id, filename FROM tracks"))) {
         emit errorOccurred(query.lastError().text());
