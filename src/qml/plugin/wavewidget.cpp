@@ -86,30 +86,35 @@ void WaveWidget::paint(QPainter* painter)
                 painter->setBrush(fillBrush);
             }
 
+            const qreal normalized = m_samples[i] / max;
+            const qreal barHeight = qMax(itemSize.height() * normalized, qMin(itemSize.height() * 0.08, qreal(3.0)));
+            const qreal y = (itemSize.height() - barHeight) / 2;
+            const qreal barWidth = static_cast<qreal>(itemSize.width()) / samples;
+            const qreal radius = qMin(barHeight, qMax(lineHeight / 2.0, 1.0)) / 2.0;
+
             if (progressInParts == i) {
-                // NEED TO FIX VIEW
                 painter->setBrush(accentBrush);
-                double partProgress = itemSize.width() * m_progress / lineWidth - floor(itemSize.width() * m_progress / lineWidth);
+                const double partProgress = (itemSize.width() * m_progress / lineWidth) - floor(itemSize.width() * m_progress / lineWidth);
                 painter->drawRoundedRect(lineWidth * i,
-                    (itemSize.height() - itemSize.height() * m_samples[i] / max) / 2,
-                    itemSize.width() / samples * partProgress,
-                    itemSize.height() * m_samples[i] / max,
-                    lineHeight / 2,
-                    lineHeight / 2);
+                    y,
+                    barWidth * partProgress,
+                    barHeight,
+                    radius,
+                    radius);
                 painter->setBrush(fillBrush);
-                painter->drawRoundedRect(lineWidth * i + itemSize.width() / samples * partProgress,
-                    (itemSize.height() - itemSize.height() * m_samples[i] / max) / 2,
-                    itemSize.width() / samples * (1 - partProgress),
-                    itemSize.height() * m_samples[i] / max,
-                    lineHeight / 2,
-                    lineHeight / 2);
+                painter->drawRoundedRect(lineWidth * i + barWidth * partProgress,
+                    y,
+                    barWidth * (1 - partProgress),
+                    barHeight,
+                    radius,
+                    radius);
             } else {
                 painter->drawRoundedRect(lineWidth * i,
-                    (itemSize.height() - itemSize.height() * m_samples[i] / max) / 2,
-                    itemSize.width() / samples,
-                    itemSize.height() * m_samples[i] / max,
-                    lineHeight / 2,
-                    lineHeight / 2);
+                    y,
+                    barWidth,
+                    barHeight,
+                    radius,
+                    radius);
             }
         }
     }

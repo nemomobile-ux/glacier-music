@@ -1,38 +1,35 @@
 #ifndef PEAKSCREATOR_H
 #define PEAKSCREATOR_H
 
+#include <QAudioBuffer>
 #include <QAudioDecoder>
 #include <QObject>
-#include <QtQml>
-#include <QtQuick>
+#include <QVector>
 
 class PeaksCreator : public QObject {
     Q_OBJECT
 public:
-    explicit PeaksCreator(QObject* parent = 0);
-    void setFileName(QString path);
+    explicit PeaksCreator(QObject* parent = nullptr);
+    void setFileName(const QString& path);
     void getPeaks();
 
 signals:
-    void peaksReady(QVector<double>);
+    void peaksReady(QVector<double> samples);
 
 private slots:
-    void mSetBuffer();
+    void onBufferReady();
+    void onFinished();
+    void onError();
 
 private:
     void loadAudioFile();
-    void mFormatPeaks();
-    void mLoadPeaksFromFile();
-    void mSavePeaksToFile();
-
-    qreal mGetPeakValue(const QAudioFormat& format);
+    void loadPeaksFromFile();
+    void savePeaksToFile();
+    double bufferLevel(const QAudioBuffer& buffer) const;
 
     QAudioDecoder* m_decoder;
-    QAudioBuffer m_buffer;
+    QVector<double> m_bufferPeaks;
     QVector<double> m_samples;
-
-    QByteArray m_audioData;
-    qint64 m_duration = 0;
 
     QString m_peaksDir;
     QString m_peaksFile;

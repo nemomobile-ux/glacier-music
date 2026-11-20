@@ -19,52 +19,73 @@
 
 #include "peakscreator.h"
 
+#include <QAudioFormat>
+#include <QCryptographicHash>
+#include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QStandardPaths>
+#include <QTextStream>
+#include <QUrl>
+#include <QtMath>
 
-// NEED TO FIX
-static const int INTERVAL = 60;
+#include <algorithm>
+
+namespace {
+constexpr int kTargetPeakCount = 120;
+}
 
 PeaksCreator::PeaksCreator(QObject* parent)
     : QObject(parent)
     , m_decoder(new QAudioDecoder(this))
 {
-    connect(m_decoder, &QAudioDecoder::bufferReady,
-        this, &PeaksCreator::mSetBuffer);
+    connect(m_decoder, &QAudioDecoder::bufferReady, this, &PeaksCreator::onBufferReady);
+    connect(m_decoder, &QAudioDecoder::finished, this, &PeaksCreator::onFinished);
+    connect(m_decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error),
+        this, &PeaksCreator::onError);
 
-    connect(m_decoder, &QAudioDecoder::finished,
-        this, &PeaksCreator::mSavePeaksToFile);
-
-    m_peaksDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/peaks";
+    m_peaksDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/peaks");
     QDir peaks(m_peaksDir);
     if (!peaks.exists()) {
         peaks.mkpath(m_peaksDir);
     }
 }
 
-void PeaksCreator::setFileName(QString path)
+void PeaksCreator::setFileName(const QString& path)
 {
-    if (path == m_fileName) {
+    if (path.isEmpty() || path == m_fileName) {
         return;
     }
 
-    QFile audioFile(path);
-    if (!audioFile.exists()) {
+    QString localPath = path;
+    if (localPath.startsWith(QStringLiteral("file://"))) {
+        localPath = QUrl(path).toLocalFile();
+    }
+
+    if (!QFile::exists(localPath)) {
         return;
     }
-    m_fileName = path;
 
-    /*Check if we have saved peaks of this file*/
-    QString hashFileName = QString("%1").arg(QString(QCryptographicHash::hash(m_fileName.toUtf8(), QCryptographicHash::Md5).toHex()));
-    m_peaksFile = m_peaksDir + "/" + hashFileName + ".peak";
+    m_fileName = localPath;
+
+    const QString hashFileName = QString::fromLatin1(
+        QCryptographicHash::hash(m_fileName.toUtf8(), QCryptographicHash::Md5).toHex());
+    m_peaksFile = m_peaksDir + QLatin1Char('/') + hashFileName + QStringLiteral(".v2.peak");
 }
 
 void PeaksCreator::getPeaks()
 {
     m_samples.clear();
+    m_bufferPeaks.clear();
+
+    if (m_fileName.isEmpty() || m_peaksFile.isEmpty()) {
+        emit peaksReady(m_samples);
+        return;
+    }
+
     QFile peaksFile(m_peaksFile);
     if (peaksFile.exists()) {
-        mLoadPeaksFromFile();
+        loadPeaksFromFile();
     } else {
         loadAudioFile();
     }
@@ -73,36 +94,120 @@ void PeaksCreator::getPeaks()
 void PeaksCreator::loadAudioFile()
 {
     if (m_fileName.isEmpty()) {
-        qDebug() << "Wrong filename";
+        emit peaksReady(m_samples);
         return;
     }
 
-    m_audioData.clear();
-    m_duration = 0;
-
-    QAudioFormat desiredFormat;
-    desiredFormat.setChannelCount(2);
-//    desiredFormat.setCodec("audio/x-raw");
-    desiredFormat.setSampleFormat(QAudioFormat::UInt8);
-    desiredFormat.setSampleRate(48000);
-//    desiredFormat.setSampleSize(64);
-
-    m_decoder->setSource(m_fileName);
-    m_decoder->setAudioFormat(desiredFormat);
+    m_bufferPeaks.clear();
+    m_decoder->setSource(QUrl::fromLocalFile(m_fileName));
     m_decoder->start();
 }
 
-void PeaksCreator::mSetBuffer()
+double PeaksCreator::bufferLevel(const QAudioBuffer& buffer) const
 {
-    m_buffer = m_decoder->read();
-    if (!m_buffer.isValid()) {
-        return;
+    if (!buffer.isValid() || buffer.frameCount() <= 0) {
+        return 0.0;
     }
-    m_audioData.append(m_buffer.constData<char>(), m_buffer.byteCount());
-    m_duration += m_buffer.duration();
+
+    const QAudioFormat format = buffer.format();
+    const int frames = buffer.frameCount();
+    const int channels = qMax(1, format.channelCount());
+    const int samples = frames * channels;
+    if (samples <= 0) {
+        return 0.0;
+    }
+
+    double sumSquares = 0.0;
+
+    switch (format.sampleFormat()) {
+    case QAudioFormat::Float: {
+        const float* data = buffer.constData<float>();
+        for (int i = 0; i < samples; ++i) {
+            const double v = static_cast<double>(data[i]);
+            sumSquares += v * v;
+        }
+        break;
+    }
+    case QAudioFormat::Int16: {
+        const qint16* data = buffer.constData<qint16>();
+        for (int i = 0; i < samples; ++i) {
+            const double v = static_cast<double>(data[i]) / 32768.0;
+            sumSquares += v * v;
+        }
+        break;
+    }
+    case QAudioFormat::Int32: {
+        const qint32* data = buffer.constData<qint32>();
+        constexpr double maxValue = 2147483648.0;
+        for (int i = 0; i < samples; ++i) {
+            const double v = static_cast<double>(data[i]) / maxValue;
+            sumSquares += v * v;
+        }
+        break;
+    }
+    case QAudioFormat::UInt8: {
+        const quint8* data = buffer.constData<quint8>();
+        for (int i = 0; i < samples; ++i) {
+            const double v = (static_cast<double>(data[i]) - 128.0) / 128.0;
+            sumSquares += v * v;
+        }
+        break;
+    }
+    default:
+        return 0.0;
+    }
+
+    const double rms = qSqrt(sumSquares / static_cast<double>(samples));
+    return qBound(0.0, rms, 1.0);
 }
 
-void PeaksCreator::mLoadPeaksFromFile()
+void PeaksCreator::onBufferReady()
+{
+    const QAudioBuffer buffer = m_decoder->read();
+    if (!buffer.isValid()) {
+        return;
+    }
+    m_bufferPeaks.append(bufferLevel(buffer));
+}
+
+void PeaksCreator::onFinished()
+{
+    m_samples.clear();
+
+    if (m_bufferPeaks.isEmpty()) {
+        m_bufferPeaks.clear();
+        emit peaksReady(m_samples);
+        return;
+    }
+
+    const int sourceCount = m_bufferPeaks.size();
+    const int targetCount = qMin(kTargetPeakCount, sourceCount);
+    m_samples.reserve(targetCount);
+
+    for (int i = 0; i < targetCount; ++i) {
+        const int start = (i * sourceCount) / targetCount;
+        const int end = ((i + 1) * sourceCount) / targetCount;
+        double maxPeak = 0.0;
+        for (int j = start; j < end && j < sourceCount; ++j) {
+            maxPeak = qMax(maxPeak, m_bufferPeaks.at(j));
+        }
+        m_samples.append(maxPeak);
+    }
+
+    m_bufferPeaks.clear();
+    savePeaksToFile();
+    emit peaksReady(m_samples);
+}
+
+void PeaksCreator::onError()
+{
+    qWarning() << "PeaksCreator decode error for" << m_fileName;
+    m_bufferPeaks.clear();
+    m_samples.clear();
+    emit peaksReady(m_samples);
+}
+
+void PeaksCreator::loadPeaksFromFile()
 {
     m_samples.clear();
     QFile peakFile(m_peaksFile);
@@ -114,7 +219,7 @@ void PeaksCreator::mLoadPeaksFromFile()
     const QString data = QString::fromUtf8(peakFile.readLine());
     peakFile.close();
 
-    const QStringList fields = data.split(';', Qt::SkipEmptyParts);
+    const QStringList fields = data.split(QLatin1Char(';'), Qt::SkipEmptyParts);
     for (const QString& value : fields) {
         bool ok = false;
         const double parsed = value.toDouble(&ok);
@@ -122,98 +227,31 @@ void PeaksCreator::mLoadPeaksFromFile()
             m_samples.append(parsed);
         }
     }
-    emit peaksReady(m_samples);
-}
 
-void PeaksCreator::mSavePeaksToFile()
-{
-    m_samples.clear();
-
-    if (m_audioData.isEmpty() || m_duration <= 0) {
-        m_audioData.clear();
-        m_audioData.squeeze();
-        m_duration = 0;
-        emit peaksReady(m_samples);
+    if (m_samples.isEmpty()) {
+        QFile::remove(m_peaksFile);
+        loadAudioFile();
         return;
     }
 
+    emit peaksReady(m_samples);
+}
+
+void PeaksCreator::savePeaksToFile()
+{
+    if (m_samples.isEmpty() || m_peaksFile.isEmpty()) {
+        return;
+    }
+
+    QDir().mkpath(m_peaksDir);
     QFile file(m_peaksFile);
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        m_audioData.clear();
-        m_audioData.squeeze();
-        m_duration = 0;
-        emit peaksReady(m_samples);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text | QIODevice::Truncate)) {
         return;
     }
+
     QTextStream out(&file);
-
-    qint64 durationUnits = m_duration / (1000 * 60);
-    durationUnits -= durationUnits % INTERVAL;
-
-    if (durationUnits <= 0) {
-        file.close();
-        m_audioData.clear();
-        m_audioData.squeeze();
-        m_duration = 0;
-        emit peaksReady(m_samples);
-        return;
+    for (const double value : m_samples) {
+        out << value << ';';
     }
-
-    const double bytesPerUnit = static_cast<double>(m_audioData.size()) / static_cast<double>(durationUnits);
-    const short* buf = reinterpret_cast<const short*>(m_audioData.constData());
-    const qint64 sampleCount = m_audioData.size() / static_cast<qint64>(sizeof(short));
-
-    for (qint64 i = 0; i < durationUnits; i += INTERVAL) {
-        double sum = 0;
-        double iteratorCount = 0;
-        qint64 j = static_cast<qint64>(bytesPerUnit * i) / 2;
-        const qint64 k = static_cast<qint64>(j + (bytesPerUnit * INTERVAL) / 2);
-
-        for (; j < k; j += 2) {
-            if (j < 0 || j >= sampleCount) {
-                break;
-            }
-            sum += qFabs(static_cast<double>(buf[j]));
-            iteratorCount++;
-        }
-
-        if (iteratorCount > 0) {
-            const double outData = sum / iteratorCount;
-            out << outData << ";";
-            m_samples.append(outData);
-        }
-    }
-
     file.close();
-    m_audioData.clear();
-    m_audioData.squeeze();
-    m_duration = 0;
-    emit peaksReady(m_samples);
-}
-
-qreal PeaksCreator::mGetPeakValue(const QAudioFormat& format)
-{
-    qreal ret(0);
-    if (format.isValid()) {
-        switch (format.sampleFormat()) {
-        case QAudioFormat::Unknown:
-            break;
-        case QAudioFormat::Float:
-            if (format.bytesPerSample() != 32) // other sample formats are not supported
-                ret = 0;
-            else
-                ret = 1.00003;
-            break;
-        case QAudioFormat::Int32:
-        case QAudioFormat::Int16:
-                ret = SHRT_MAX;
-            break;
-        case QAudioFormat::UInt8:
-                ret = UCHAR_MAX;
-            break;
-        default:
-            break;
-        }
-    }
-    return ret;
 }
