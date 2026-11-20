@@ -34,6 +34,7 @@ LocalSourcePlugin::LocalSourcePlugin(QObject* parent)
     m_collection->moveToThread(m_rescanTread);
 
     connect(m_tracksModel, &TracksModel::modelReset, this, &LocalSourcePlugin::calcButtonStatus);
+    connect(m_tracksModel, &TracksModel::rowsInserted, this, &LocalSourcePlugin::calcButtonStatus);
     connect(m_tracksModel, &TracksModel::currentIndexChanged, this, &LocalSourcePlugin::makeTrackPlayed);
     connect(m_collection, &Collection::rescanCollectionFinished, this, &LocalSourcePlugin::complementPlayList);
     connect(m_rescanTread, &QThread::started, m_collection, &Collection::rescanCollection);
@@ -84,7 +85,10 @@ TracksModel* LocalSourcePlugin::tracksModel()
 
 void LocalSourcePlugin::loadPlaylist(PlayMode mode, QString param)
 {
+    Q_UNUSED(mode)
+    Q_UNUSED(param)
     loadCurrentPlayList();
+    complementPlayList();
     calcButtonStatus();
 }
 
@@ -116,6 +120,7 @@ void LocalSourcePlugin::calcButtonStatus()
         m_hasForward = hasForward;
         emit hasForwardChanged();
     }
+
 }
 
 void LocalSourcePlugin::loadCurrentPlayList()
@@ -162,15 +167,21 @@ void LocalSourcePlugin::complementPlayList()
             fileName = currentTrack->getFileName();
         }
 
-        query.prepare(QStringLiteral(
-            "SELECT fileName, COALESCE(gain, 1.0) FROM tracks "
-            "WHERE filename <> :filename "
-            "ORDER BY RANDOM() "
-            "LIMIT :limit"));
-        query.bindValue(QStringLiteral(":filename"), fileName);
-        query.bindValue(QStringLiteral(":limit"), limit);
-
-        const bool ok = query.exec();
+        bool ok = false;
+        if (fileName.isEmpty()) {
+            ok = query.exec(QStringLiteral(
+                                "SELECT filename, COALESCE(gain, 1.0) FROM tracks "
+                                "ORDER BY RANDOM() LIMIT %1")
+                                .arg(limit));
+        } else {
+            query.prepare(QStringLiteral(
+                "SELECT filename, COALESCE(gain, 1.0) FROM tracks "
+                "WHERE filename <> :filename "
+                "ORDER BY RANDOM() LIMIT :limit"));
+            query.bindValue(QStringLiteral(":filename"), fileName);
+            query.bindValue(QStringLiteral(":limit"), limit);
+            ok = query.exec();
+        }
         if (!ok) {
             qDebug() << query.lastQuery() << query.lastError().text();
         } else {
