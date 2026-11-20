@@ -131,23 +131,42 @@ void RescanCollection::addTrackToDB(Track* track)
         }
     }
 
-    QSqlQuery query(db);
-    query.prepare(QStringLiteral(
-        "INSERT INTO tracks (artist_id, filename, title, album, comment, genre, track, year, length) "
-        "VALUES (:artistid, :filename, :title, :album, :comment, :genre, :track, :year, :length)"));
-    query.bindValue(QStringLiteral(":artistid"), artistId);
-    query.bindValue(QStringLiteral(":filename"), track->getFileName());
-    query.bindValue(QStringLiteral(":title"), track->title());
-    query.bindValue(QStringLiteral(":album"), track->album());
-    query.bindValue(QStringLiteral(":comment"), track->comment());
-    query.bindValue(QStringLiteral(":genre"), track->genre());
-    query.bindValue(QStringLiteral(":track"), track->num());
-    query.bindValue(QStringLiteral(":year"), track->year());
-    query.bindValue(QStringLiteral(":length"), track->length());
+    auto tryInsert = [&](const QString& title) -> bool {
+        QSqlQuery query(db);
+        query.prepare(QStringLiteral(
+            "INSERT INTO tracks (artist_id, filename, title, album, comment, genre, track, year, length) "
+            "VALUES (:artistid, :filename, :title, :album, :comment, :genre, :track, :year, :length)"));
+        query.bindValue(QStringLiteral(":artistid"), artistId);
+        query.bindValue(QStringLiteral(":filename"), track->getFileName());
+        query.bindValue(QStringLiteral(":title"), title);
+        query.bindValue(QStringLiteral(":album"), track->album());
+        query.bindValue(QStringLiteral(":comment"), track->comment());
+        query.bindValue(QStringLiteral(":genre"), track->genre());
+        query.bindValue(QStringLiteral(":track"), track->num());
+        query.bindValue(QStringLiteral(":year"), track->year());
+        query.bindValue(QStringLiteral(":length"), track->length());
 
-    const bool ok = query.exec();
-    if (!ok) {
-        qDebug() << query.lastQuery() << query.lastError().text();
+        if (query.exec()) {
+            return true;
+        }
+
+        if (!query.lastError().text().contains(QStringLiteral("UNIQUE constraint failed"))) {
+            qDebug() << query.lastQuery() << query.lastError().text();
+        }
+        return false;
+    };
+
+    if (tryInsert(track->title())) {
+        return;
+    }
+
+    const QString fileName = QFileInfo(track->getFileName()).fileName();
+    if (tryInsert(track->title() + QStringLiteral(" [") + fileName + QStringLiteral("]"))) {
+        return;
+    }
+
+    if (!tryInsert(track->title() + QStringLiteral(" [") + QString::number(qHash(track->getFileName()), 16) + QStringLiteral("]"))) {
+        qDebug() << "Failed to insert track" << track->getFileName();
     }
 }
 
