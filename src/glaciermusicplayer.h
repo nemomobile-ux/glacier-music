@@ -79,6 +79,7 @@ private slots:
     void onCurrectTrackChanged(int currentIndex);
     void onTrackAddedToPlayList(const QModelIndex& parent, int first, int last);
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
+    void tryRestoreSavedTrack();
 
 private:
     void updateEffectiveVolume();
@@ -101,6 +102,11 @@ private:
 
     qreal m_userVolume;
     qreal m_currentTrackGain;
+
+    QString m_restoreTrackPath;
+    qint64 m_restorePosition;
+    qint64 m_pendingSeekPosition;
+    bool m_hasPendingRestore;
 };
 
 #endif // GLACIERMUSICPLAYER_H
