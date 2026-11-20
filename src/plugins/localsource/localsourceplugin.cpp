@@ -21,6 +21,7 @@
 
 #include "dbadapter.h"
 #include <QDebug>
+#include <QThread>
 
 LocalSourcePlugin::LocalSourcePlugin(QObject* parent)
     : m_tracksModel(nullptr)
@@ -42,9 +43,20 @@ LocalSourcePlugin::LocalSourcePlugin(QObject* parent)
 
 LocalSourcePlugin::~LocalSourcePlugin()
 {
-    if (m_rescanTread->isRunning()) {
-        m_rescanTread->terminate();
+    if (m_rescanTread) {
+        m_rescanTread->quit();
+        m_rescanTread->wait();
+        delete m_rescanTread;
+        m_rescanTread = nullptr;
     }
+
+    if (m_collection) {
+        delete m_collection;
+        m_collection = nullptr;
+    }
+
+    delete m_tracksModel;
+    m_tracksModel = nullptr;
 }
 
 bool LocalSourcePlugin::hasBack()
@@ -87,8 +99,13 @@ void LocalSourcePlugin::clearPlaylist()
 
 void LocalSourcePlugin::calcButtonStatus()
 {
-    bool hasBack = m_tracksModel->currentIndex() > 0;
-    bool hasForward = m_tracksModel->currentIndex() < m_tracksModel->rowCount();
+    if (!m_tracksModel) {
+        return;
+    }
+
+    const int currentIndex = m_tracksModel->currentIndex();
+    const bool hasBack = currentIndex > 0;
+    const bool hasForward = currentIndex >= 0 && currentIndex < m_tracksModel->rowCount() - 1;
 
     if (hasBack != m_hasBack) {
         m_hasBack = hasBack;
@@ -106,10 +123,11 @@ void LocalSourcePlugin::loadCurrentPlayList()
     QSqlDatabase db = dbAdapter::instance().getDatabase();
     QSqlQuery query(db);
 
-    QString queryString = "SELECT tracks.fileName FROM playlist "
-                          "INNER JOIN tracks ON playlist.song_id = tracks.id "
-                          "WHERE time = 0 "
-                          "ORDER by playlist.id ASC";
+    const QString queryString = QStringLiteral(
+        "SELECT tracks.fileName FROM playlist "
+        "INNER JOIN tracks ON playlist.song_id = tracks.id "
+        "WHERE time = 0 "
+        "ORDER by playlist.id ASC");
 
     bool ok = query.exec(queryString);
     if (!ok) {
@@ -126,28 +144,32 @@ void LocalSourcePlugin::loadCurrentPlayList()
 
 void LocalSourcePlugin::complementPlayList()
 {
+    if (!m_tracksModel) {
+        return;
+    }
+
     if (m_tracksModel->rowCount() < 20) {
-        QString queryString;
-        QString fileName = "";
+        QString fileName;
 
         QSqlDatabase db = dbAdapter::instance().getDatabase();
         QSqlQuery query(db);
 
-        int limit = 20 - m_tracksModel->rowCount();
+        const int limit = 20 - m_tracksModel->rowCount();
 
         Track* currentTrack = m_tracksModel->getTrack(m_tracksModel->currentIndex());
         if (currentTrack != nullptr) {
             fileName = currentTrack->getFileName();
         }
 
-        queryString = "SELECT fileName FROM tracks \
-                WHERE filename <> '"
-            + fileName + "' \
-                ORDER BY RANDOM() \
-                LIMIT "
-            + QString::number(limit);
+        query.prepare(QStringLiteral(
+            "SELECT fileName FROM tracks "
+            "WHERE filename <> :filename "
+            "ORDER BY RANDOM() "
+            "LIMIT :limit"));
+        query.bindValue(QStringLiteral(":filename"), fileName);
+        query.bindValue(QStringLiteral(":limit"), limit);
 
-        bool ok = query.exec(queryString);
+        const bool ok = query.exec();
         if (!ok) {
             qDebug() << query.lastQuery() << query.lastError().text();
         } else {
@@ -170,14 +192,17 @@ void LocalSourcePlugin::makeTrackPlayed(int id)
     QSqlDatabase db = dbAdapter::instance().getDatabase();
     QSqlQuery query(db);
 
-    query.prepare("UPDATE playlist SET time = :time "
-                  "WHERE time = 0 "
-                  "AND song_id = (SELECT id FROM tracks WHERE fileName = '"
-        + currentTrackFileName + "') "
-                                 "ORDER BY id ASC "
-                                 "LIMIT 1");
-    query.bindValue(":time", QDateTime::currentMSecsSinceEpoch());
-    bool ok = query.exec();
+    query.prepare(QStringLiteral(
+        "UPDATE playlist SET time = :time "
+        "WHERE id = ("
+        "SELECT playlist.id FROM playlist "
+        "INNER JOIN tracks ON playlist.song_id = tracks.id "
+        "WHERE playlist.time = 0 AND tracks.fileName = :filename "
+        "ORDER BY playlist.id ASC "
+        "LIMIT 1)"));
+    query.bindValue(QStringLiteral(":time"), QDateTime::currentMSecsSinceEpoch());
+    query.bindValue(QStringLiteral(":filename"), currentTrackFileName);
+    const bool ok = query.exec();
     if (!ok) {
         qDebug() << query.lastQuery() << query.lastError().text();
     }
