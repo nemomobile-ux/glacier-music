@@ -20,6 +20,8 @@
 #include "wavewidget.h"
 #include "peakscreator.h"
 
+#include <QThread>
+
 WaveWidget::WaveWidget(QQuickItem* parent)
     : QQuickPaintedItem(parent)
     , m_fileName("")
@@ -66,10 +68,16 @@ void WaveWidget::paint(QPainter* painter)
             lineHeight / 2);
     } else {
         /*if have peaks */
-        int samples = m_samples.count();
-        double max = max = *std::max_element(m_samples.begin(), m_samples.end());
+        const int samples = m_samples.count();
+        double max = *std::max_element(m_samples.begin(), m_samples.end());
+        if (max <= 0.0) {
+            max = 1.0;
+        }
 
-        int lineWidth = (int)(itemSize.width() / samples);
+        const int lineWidth = static_cast<int>(itemSize.width() / samples);
+        if (lineWidth <= 0) {
+            return;
+        }
         for (int i = 0; i < samples; i++) {
             int progressInParts = floor(itemSize.width() * m_progress / lineWidth);
             if (progressInParts > i) { // before now
@@ -148,15 +156,24 @@ void WaveWidget::setProgress(float progress)
 
 void WaveWidget::setFileName(QString path)
 {
-    QThread* readPeaksThread = new QThread();
+    if (path.isEmpty() || path == m_fileName) {
+        return;
+    }
+
+    m_fileName = path;
+    emit fileNameChanged();
+
+    QThread* readPeaksThread = new QThread(this);
     PeaksCreator* pCreator = new PeaksCreator();
     pCreator->setFileName(path);
-
     pCreator->moveToThread(readPeaksThread);
-    connect(readPeaksThread, &QThread::started,
-        pCreator, &PeaksCreator::getPeaks);
-    connect(pCreator, &PeaksCreator::peaksReady,
-        this, &WaveWidget::mUpdateWidget);
+
+    connect(readPeaksThread, &QThread::started, pCreator, &PeaksCreator::getPeaks);
+    connect(pCreator, &PeaksCreator::peaksReady, this, &WaveWidget::mUpdateWidget);
+    connect(pCreator, &PeaksCreator::peaksReady, readPeaksThread, &QThread::quit);
+    connect(readPeaksThread, &QThread::finished, pCreator, &QObject::deleteLater);
+    connect(readPeaksThread, &QThread::finished, readPeaksThread, &QObject::deleteLater);
+
     readPeaksThread->start();
 }
 
