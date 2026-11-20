@@ -25,15 +25,18 @@
 
 CoverPluginManager::CoverPluginManager()
 {
-    QDir pluginsDir("/usr/lib/glacier-music/plugin/cover");
-    for (const QString& file : pluginsDir.entryList(QDir::Files)) {
-        QPluginLoader pluginLoader("/usr/lib/glacier-music/plugin/cover/" + file);
-        QObject* plugin = pluginLoader.instance();
+    QDir pluginsDir(QStringLiteral("/usr/lib/glacier-music/plugin/cover"));
+    const QStringList pluginsLibList = pluginsDir.entryList(QDir::Files);
+    for (const QString& file : pluginsLibList) {
+        QPluginLoader* pluginLoader = new QPluginLoader(pluginsDir.absoluteFilePath(file), this);
+        QObject* plugin = pluginLoader->instance();
         if (plugin) {
-            MusicCoverPlugin* sourcePlugin = qobject_cast<MusicCoverPlugin*>(plugin);
-            if (sourcePlugin != nullptr) {
-                m_pluginList.push_back(sourcePlugin);
+            MusicCoverPlugin* coverPlugin = qobject_cast<MusicCoverPlugin*>(plugin);
+            if (coverPlugin != nullptr) {
+                m_pluginList.push_back(coverPlugin);
+                continue;
             }
         }
+        delete pluginLoader;
     }
 }
