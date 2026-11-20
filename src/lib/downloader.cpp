@@ -23,8 +23,10 @@
 
 Downloader::Downloader(QString urlString, QObject* parent)
     : QObject(parent)
+    , m_response(nullptr)
+    , m_manager(new QNetworkAccessManager(this))
 {
-    m_manager = new QNetworkAccessManager();
+    connect(m_manager, &QNetworkAccessManager::finished, this, &Downloader::dataReady);
 
     QUrl url(urlString);
     if (url.isValid()) {
@@ -45,8 +47,7 @@ void Downloader::loadData()
     request.setRawHeader("User-Agent", "Glacier music player");
     m_response = m_manager->get(request);
 
-    connect(m_manager, SIGNAL(finished(QNetworkReply*)), this, SLOT(dataReady(QNetworkReply*)));
-    connect(m_response, SIGNAL(downloadProgress(qint64, qint64)), this, SLOT(onDownloadProgress(qint64, qint64)));
+    connect(m_response, &QNetworkReply::downloadProgress, this, &Downloader::onDownloadProgress);
 }
 
 void Downloader::dataReady(QNetworkReply* reply)
@@ -56,19 +57,26 @@ void Downloader::dataReady(QNetworkReply* reply)
     }
 
     if (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 307 || reply->rawHeaderList().contains("Location")) {
-        QNetworkRequest req(reply->header(QNetworkRequest::LocationHeader).toString());
-        m_manager->get(req);
+        QUrl redirectUrl = reply->header(QNetworkRequest::LocationHeader).toUrl();
+        if (redirectUrl.isRelative()) {
+            redirectUrl = reply->url().resolved(redirectUrl);
+        }
+        QNetworkRequest req(redirectUrl);
+        req.setRawHeader("User-Agent", "Glacier music player");
+        m_response = m_manager->get(req);
+        connect(m_response, &QNetworkReply::downloadProgress, this, &Downloader::onDownloadProgress);
+        reply->deleteLater();
         return;
     }
 
     emit stringReady(reply->readAll());
+    reply->deleteLater();
 }
 
 void Downloader::onDownloadProgress(qint64 bytesRead, qint64 bytesTotal)
 {
     if (bytesTotal > 0) {
-        float progress;
-        progress = bytesRead / bytesTotal * 100;
+        float progress = static_cast<float>(bytesRead) / static_cast<float>(bytesTotal) * 100.0f;
         emit downloadProgress(progress);
     } else {
         emit downloadProgress(100);
