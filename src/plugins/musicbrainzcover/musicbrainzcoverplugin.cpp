@@ -27,7 +27,7 @@ MusicBrainzCoverPlugin::MusicBrainzCoverPlugin()
 
 void MusicBrainzCoverPlugin::getCover(Track* track)
 {
-    if (track == m_track || track == nullptr) {
+    if (!track || track == m_track) {
         return;
     }
 
@@ -38,7 +38,7 @@ void MusicBrainzCoverPlugin::getCover(Track* track)
     m_track = track;
 
     /*Trying get cover from musicbrainz*/
-    MusicBrainzConnect* mbConnect = new MusicBrainzConnect();
+    MusicBrainzConnect* mbConnect = new MusicBrainzConnect(this);
     mbConnect->getData(track->artist(), track->title());
     connect(mbConnect, &MusicBrainzConnect::coverReady, this, &MusicBrainzCoverPlugin::onCoverReady);
     connect(mbConnect, &MusicBrainzConnect::downloadCover, this, &MusicBrainzCoverPlugin::coverLoaing);
@@ -47,7 +47,7 @@ void MusicBrainzCoverPlugin::getCover(Track* track)
 void MusicBrainzCoverPlugin::onCoverReady(QString coverFilePath)
 {
     QImage cover(coverFilePath);
-    if (!cover.isNull() && m_track != nullptr) {
+    if (!cover.isNull() && !m_track.isNull()) {
         m_track->setCover(cover);
     }
 }

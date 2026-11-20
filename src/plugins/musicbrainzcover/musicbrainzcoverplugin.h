@@ -20,6 +20,7 @@
 #ifndef MUSICBRAINZCOVERPLUGIN_H
 #define MUSICBRAINZCOVERPLUGIN_H
 
+#include <QPointer>
 #include <QVariant>
 #include <coversourceplugin.h>
 
@@ -44,7 +45,7 @@ private slots:
 
 private:
     QImage m_coverImage = QImage("image://theme/music");
-    Track* m_track;
+    QPointer<Track> m_track;
 };
 
 #endif // MUSICBRAINZCOVERPLUGIN_H
