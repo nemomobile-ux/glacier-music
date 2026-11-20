@@ -24,6 +24,7 @@ import Nemo
 import Nemo.Controls
 
 import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
 
 Item{
     id: coverArea
@@ -33,7 +34,7 @@ Item{
         id: coverImage
         width: parent.width*0.8
         height: width
-        image: player.cover
+        image: Player.cover
         anchors.centerIn: parent
     }
 }

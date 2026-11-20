@@ -24,6 +24,7 @@ import Nemo
 import Nemo.Controls
 
 import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
 
 import "../components"
 
@@ -73,9 +74,9 @@ Page {
     }
 
     Connections{
-        target: player.trackModel
+        target: Player.trackModel
         function onCurrentIndexChanged(currentIndex) {
-            var track = player.trackModel.get(currentIndex);
+            var track = Player.trackModel.get(currentIndex);
             if(!track) {
                 console.log("Wrong track")
                 return;
@@ -91,10 +92,10 @@ Page {
 
     Connections{
         target: mprisPlayer
-        function onNextRequested() { player.trackModel.currentIndex++ }
-        function onPreviousRequested() { player.trackModel.currentIndex-- }
-        function onPlayRequested() { player.playPause() }
-        function onPauseRequested() { player.pause() }
-        function onPlayPauseRequested() { player.playPause() }
+        function onNextRequested() { Player.trackModel.currentIndex++ }
+        function onPreviousRequested() { Player.trackModel.currentIndex-- }
+        function onPlayRequested() { Player.playPause() }
+        function onPauseRequested() { Player.pause() }
+        function onPlayPauseRequested() { Player.playPause() }
     }
 }

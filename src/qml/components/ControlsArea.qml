@@ -22,6 +22,10 @@ import QtQuick.Controls
 
 import Nemo
 import Nemo.Controls
+
+import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
+
 Item{
     id: controsArea
     height: Theme.itemHeightHuge
@@ -51,6 +55,7 @@ Item{
         id: backBtn
         width: playPauseBtn.width*0.6
         height: width
+        opacity: Player.hasBack ? 1.0 : 0.4
 
         anchors{
             right: playPauseBtn.left
@@ -60,10 +65,11 @@ Item{
 
         MouseArea{
             anchors.fill: parent
-            onClicked: player.playPrev();
+            enabled: Player.hasBack
+            onClicked: Player.playPrev();
         }
 
-        source: player.hasBack ? "image://theme/backward?"+Theme.textColor : "image://theme/backward?"+Theme.fillDarkColor
+        source: "image://theme/backward"
     }
 
     Image{
@@ -73,13 +79,13 @@ Item{
 
         anchors.centerIn: parent;
 
-        source: (player.state == 1) ?
+        source: (Player.state == 1) ?
                     "image://theme/pause" :
                     "image://theme/play"
 
         MouseArea{
             anchors.fill: parent
-            onClicked: player.playPause();
+            onClicked: Player.playPause();
         }
     }
 
@@ -87,6 +93,7 @@ Item{
         id: forwBtn
         width: playPauseBtn.width*0.6
         height: width
+        opacity: Player.hasForward ? 1.0 : 0.4
 
         anchors{
             left: playPauseBtn.right
@@ -94,15 +101,12 @@ Item{
             verticalCenter: playPauseBtn.verticalCenter
         }
 
-        source: player.hasForward ? "image://theme/forward?"+Theme.textColor : "image://theme/forward?"+Theme.fillDarkColor
+        source: "image://theme/forward"
 
         MouseArea{
             anchors.fill: parent
-            onClicked: {
-                if(player.hasForward) {
-                    player.playForward();
-                }
-            }
+            enabled: Player.hasForward
+            onClicked: Player.playForward();
         }
     }
 
@@ -151,11 +155,11 @@ Item{
             from: 0
             to: 100
             stepSize: 1
-            value: player.volume
+            value: Player.volume
 
             onValueChanged:{
                 removeVolumeTimer.restart()
-                player.volume = value
+                Player.volume = value
             }
         }
     }

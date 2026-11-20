@@ -23,6 +23,7 @@ import Nemo
 import Nemo.Controls
 
 import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
 
 ListViewItemWithActions{
     id: playListItem
@@ -37,25 +38,25 @@ ListViewItemWithActions{
     label: title
     description: artist
     showNext: false
-    selected: (player.trackModel.currentIndex === index)
+    selected: (Player.trackModel.currentIndex === index)
 
     actions: [
         ActionButton{
             id: editButton
             iconSource: "image://theme/edit"
             onClicked: {
-                pageStack.push(Qt.resolvedUrl("../pages/EditTrackPage.qml"),{track: player.trackModel.get(index)});
+                pageStack.push(Qt.resolvedUrl("../pages/EditTrackPage.qml"),{track: Player.trackModel.get(index)});
             }
         },
         ActionButton{
             id: removeButton
             iconSource: "image://theme/times"
-            onClicked: player.trackModel.remove(index)
+            onClicked: Player.trackModel.remove(index)
         }
     ]
 
 
     onClicked:{
-        player.trackModel.currentIndex = index
+        Player.trackModel.currentIndex = index
     }
 }

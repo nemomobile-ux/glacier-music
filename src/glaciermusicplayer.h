@@ -28,6 +28,8 @@
 #include "musicsourceplugin.h"
 #include "tracksmodel.h"
 
+class SourcePluginManager;
+
 class GlacierMusicPlayer : public QMediaPlayer {
     Q_OBJECT
     Q_PROPERTY(bool firstRun READ firstRun CONSTANT)
@@ -36,6 +38,7 @@ class GlacierMusicPlayer : public QMediaPlayer {
     Q_PROPERTY(bool hasBack READ hasBack NOTIFY hasBackChanged)
     Q_PROPERTY(bool hasForward READ hasForward NOTIFY hasForwardChanged)
     Q_PROPERTY(qreal volume READ volume WRITE setVolume NOTIFY volumeChanged)
+    Q_PROPERTY(QMediaPlayer::PlaybackState state READ playbackState NOTIFY playbackStateChanged)
 
     Q_PROPERTY(QAbstractListModel* trackModel READ trackModel NOTIFY trackModelChanged)
 

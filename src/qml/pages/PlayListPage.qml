@@ -22,6 +22,9 @@ import QtQuick.Controls
 import Nemo
 import Nemo.Controls
 
+import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
+
 import "../components"
 
 Page {
@@ -42,7 +45,7 @@ Page {
              ToolButton {
                  iconSource: "file:///usr/share/glacier-music/images/erasier.svg"
                  onClicked: {
-                     player.trackModel.clearPlaylist();
+                     Player.trackModel.clearPlaylist();
                  }
              }
 
@@ -53,14 +56,14 @@ Page {
         id: nextTrack
         anchors.fill: parent
 
-        model: player.trackModel
+        model: Player.trackModel
         delegate: PlaylistItem{
             width: nextTrack.width
         }
-        currentIndex: player.trackModel.currentIndex
+        currentIndex: Player.trackModel.currentIndex
 
         onCurrentIndexChanged: {
-            player.trackModel.currentIndex = currentIndex
+            Player.trackModel.currentIndex = currentIndex
         }
     }
 

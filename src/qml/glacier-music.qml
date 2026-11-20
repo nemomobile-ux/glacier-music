@@ -26,6 +26,7 @@ import Amber.Mpris
 
 import org.nemomobile.settings 1.0
 import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
 
 import Nemo.Dialogs 1.0
 
@@ -50,14 +51,14 @@ ApplicationWindow {
     initialPage: PlayerPage{}
 
     Component.onCompleted: {
-        if(player.isFirstRun)
+        if(Player.isFirstRun)
         {
             pageStack.push(Qt.resolvedUrl("../pages/SettingsPage.qml"));
         }
     }
 
     Connections{
-        target: player
+        target: Player
         function onNoMusicFiles() {
             noMusicDialog.visible = true
         }
@@ -78,11 +79,11 @@ ApplicationWindow {
 
         canGoNext: true
         canGoPrevious: true
-        canPause: player.state == 1
-        canPlay: player.state != 1
+        canPause: Player.state == 1
+        canPlay: Player.state != 1
         canSeek: false
 
-        playbackStatus: (player.state == 1) ? Mpris.Playing : Mpris.Paused
+        playbackStatus: (Player.state == 1) ? Mpris.Playing : Mpris.Paused
 
         onArtistChanged: {
             var metadata = mprisPlayer.metadata

@@ -46,9 +46,13 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
     ToolPluginManager toolPluginManager;
     engine->rootContext()->setContextProperty("toolPluginManager", &toolPluginManager);
 
+    qmlRegisterSingletonInstance<GlacierMusicPlayer>("org.glacier.musicapp", 1, 0, "Player", &player);
+
     QQuickWindow* window = GlacierApp::showWindow();
-    window->setTitle(QObject::tr("Music"));
-    window->setIcon(QIcon("/usr/share/glacier-music/images/icon-app-music.png"));
+    if (window) {
+        window->setTitle(QObject::tr("Music"));
+        window->setIcon(QIcon("/usr/share/glacier-music/images/icon-app-music.png"));
+    }
 
     return app->exec();
 }

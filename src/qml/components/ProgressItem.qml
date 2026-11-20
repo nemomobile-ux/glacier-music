@@ -24,6 +24,7 @@ import Nemo
 import Nemo.Controls
 
 import org.glacier.music 1.0
+import org.glacier.musicapp 1.0
 
 Row {
     id: progressItem
@@ -55,16 +56,16 @@ Row {
 
         accentColor: Theme.accentColor
         fillColor: Theme.fillColor
-        progress: player.position/player.duration
+        progress: Player.position/Player.duration
 
         MouseArea{
             id: rewindArea
             anchors.fill: parent
 
             onClicked: {
-                if(player.seekable) {
+                if(Player.seekable) {
                     var current_poz = (mouseX-x)/width
-                    player.setPosition(player.duration*current_poz)
+                    Player.setPosition(Player.duration*current_poz)
                 }
             }
         }
@@ -80,18 +81,18 @@ Row {
     }
 
     Connections {
-        target: player
+        target: Player
         function onPositionChanged() {
-            startSec.text = formatTime(player.position)
-            endSec.text = formatTime(player.duration-player.position)
+            startSec.text = formatTime(Player.position)
+            endSec.text = formatTime(Player.duration-Player.position)
         }
     }
 
     Connections{
-        target: player.trackModel
+        target: Player.trackModel
         function onCurrentIndexChanged(currentIndex) {
-            lineOfProgress.fileName = player.trackModel.get(currentIndex).fileName;
-            endSec.text = formatTime(player.duration)
+            lineOfProgress.fileName = Player.trackModel.get(currentIndex).fileName;
+            endSec.text = formatTime(Player.duration)
         }
     }
 
