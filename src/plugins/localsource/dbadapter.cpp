@@ -72,7 +72,8 @@ void dbAdapter::initDB(QSqlDatabase db)
             `cover` TEXT, \
             `track` INTEGER,\
             `year` INTEGER,\
-            `length` INTEGER)");
+            `length` INTEGER,\
+            `gain` REAL DEFAULT 1.0)");
     db.exec("CREATE TABLE `playlist` (`id`	INTEGER PRIMARY KEY AUTOINCREMENT, \
             `song_id`	INTEGER NOT NULL, \
             `time`	INTEGER NOT NULL)");
@@ -107,6 +108,11 @@ QSqlDatabase dbAdapter::_getDatabase()
     if (QFile(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/db.sql").size() == 0) {
         qDebug() << "Init db";
         initDB(db);
+    }
+
+    {
+        QSqlQuery migrate(db);
+        migrate.exec(QStringLiteral("ALTER TABLE tracks ADD COLUMN gain REAL DEFAULT 1.0"));
     }
 
     if (!db.isValid()) {
