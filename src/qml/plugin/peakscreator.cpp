@@ -77,6 +77,9 @@ void PeaksCreator::loadAudioFile()
         return;
     }
 
+    m_audioData.clear();
+    m_duration = 0;
+
     QAudioFormat desiredFormat;
     desiredFormat.setChannelCount(2);
 //    desiredFormat.setCodec("audio/x-raw");
@@ -92,6 +95,9 @@ void PeaksCreator::loadAudioFile()
 void PeaksCreator::mSetBuffer()
 {
     m_buffer = m_decoder->read();
+    if (!m_buffer.isValid()) {
+        return;
+    }
     m_audioData.append(m_buffer.constData<char>(), m_buffer.byteCount());
     m_duration += m_buffer.duration();
 }
@@ -100,51 +106,88 @@ void PeaksCreator::mLoadPeaksFromFile()
 {
     m_samples.clear();
     QFile peakFile(m_peaksFile);
-    if (!peakFile.exists() || !peakFile.open(QIODevice::ReadOnly)) {
+    if (!peakFile.exists() || !peakFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
         loadAudioFile();
         return;
     }
 
-    QTextStream peaksRaw(&peakFile);
-    QString data = peakFile.readLine();
-    QStringList fields = data.split(";");
-    foreach (QString value, fields) {
-        m_samples.append(value.toDouble());
-    };
+    const QString data = QString::fromUtf8(peakFile.readLine());
+    peakFile.close();
+
+    const QStringList fields = data.split(';', Qt::SkipEmptyParts);
+    for (const QString& value : fields) {
+        bool ok = false;
+        const double parsed = value.toDouble(&ok);
+        if (ok) {
+            m_samples.append(parsed);
+        }
+    }
     emit peaksReady(m_samples);
 }
 
 void PeaksCreator::mSavePeaksToFile()
 {
     m_samples.clear();
+
+    if (m_audioData.isEmpty() || m_duration <= 0) {
+        m_audioData.clear();
+        m_audioData.squeeze();
+        m_duration = 0;
+        emit peaksReady(m_samples);
+        return;
+    }
+
     QFile file(m_peaksFile);
-    file.open(QIODevice::WriteOnly | QIODevice::Text);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+        m_audioData.clear();
+        m_audioData.squeeze();
+        m_duration = 0;
+        emit peaksReady(m_samples);
+        return;
+    }
     QTextStream out(&file);
 
-    m_duration /= 1000 * 60;
+    qint64 durationUnits = m_duration / (1000 * 60);
+    durationUnits -= durationUnits % INTERVAL;
 
-    double bytesInSeconds = m_audioData.size() / (double)m_duration;
+    if (durationUnits <= 0) {
+        file.close();
+        m_audioData.clear();
+        m_audioData.squeeze();
+        m_duration = 0;
+        emit peaksReady(m_samples);
+        return;
+    }
 
-    m_duration = m_duration - m_duration % INTERVAL;
-    short* buf = (short*)m_audioData.data();
+    const double bytesPerUnit = static_cast<double>(m_audioData.size()) / static_cast<double>(durationUnits);
+    const short* buf = reinterpret_cast<const short*>(m_audioData.constData());
+    const qint64 sampleCount = m_audioData.size() / static_cast<qint64>(sizeof(short));
 
-    for (int i = 0; i < m_duration; i += INTERVAL) {
+    for (qint64 i = 0; i < durationUnits; i += INTERVAL) {
         double sum = 0;
         double iteratorCount = 0;
-        int j = (bytesInSeconds * i);
-        double k = j + bytesInSeconds * INTERVAL;
+        qint64 j = static_cast<qint64>(bytesPerUnit * i) / 2;
+        const qint64 k = static_cast<qint64>(j + (bytesPerUnit * INTERVAL) / 2);
 
-        for (j /= 2; j < k / 2; j += 2) {
-            sum += qFabs(buf[j]);
+        for (; j < k; j += 2) {
+            if (j < 0 || j >= sampleCount) {
+                break;
+            }
+            sum += qFabs(static_cast<double>(buf[j]));
             iteratorCount++;
         }
 
-        double outData = sum / iteratorCount;
-        out << outData << ";";
-        m_samples.append(outData);
+        if (iteratorCount > 0) {
+            const double outData = sum / iteratorCount;
+            out << outData << ";";
+            m_samples.append(outData);
+        }
     }
 
     file.close();
+    m_audioData.clear();
+    m_audioData.squeeze();
+    m_duration = 0;
     emit peaksReady(m_samples);
 }
 
