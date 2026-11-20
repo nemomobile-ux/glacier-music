@@ -39,7 +39,7 @@ Page {
              ToolButton {
                  iconSource: "image://theme/book"
                  onClicked: {
-                      pageStack.push(Qt.resolvedUrl("../pages/LibraryPage.qml"));
+                      playListPage.StackView.view.push(Qt.resolvedUrl("../pages/LibraryPage.qml"));
                  }
              },
              ToolButton {

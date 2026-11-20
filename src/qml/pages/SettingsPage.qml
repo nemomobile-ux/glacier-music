@@ -51,7 +51,7 @@ Page {
             id: pushToPlugins
             label: qsTr("Plugins")
             icon: "image://theme/cubes"
-            onClicked: pageStack.push(Qt.resolvedUrl("SettingsPluginPage.qml"))
+            onClicked: settingsPage.StackView.view.push(Qt.resolvedUrl("SettingsPluginPage.qml"))
         }
 
         GlacierRoller {

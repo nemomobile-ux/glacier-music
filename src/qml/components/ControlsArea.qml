@@ -44,7 +44,15 @@ Item{
         MouseArea{
             anchors.fill: parent
             onClicked: {
-                pageStack.push(Qt.resolvedUrl("../pages/PlayListPage.qml"));
+                var stack = StackView.view
+                if (!stack && ApplicationWindow.window && ApplicationWindow.window.pageStack)
+                    stack = ApplicationWindow.window.pageStack
+                if (!stack && Window.window && Window.window.pageStack)
+                    stack = Window.window.pageStack
+                if (stack)
+                    stack.push(Qt.resolvedUrl("../pages/PlayListPage.qml"))
+                else
+                    console.warn("No page stack available")
             }
         }
 

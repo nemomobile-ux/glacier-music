@@ -45,7 +45,9 @@ ListViewItemWithActions{
             id: editButton
             iconSource: "image://theme/edit"
             onClicked: {
-                pageStack.push(Qt.resolvedUrl("../pages/EditTrackPage.qml"),{track: Player.trackModel.get(index)});
+                var stack = StackView.view ? StackView.view : (ApplicationWindow.window ? ApplicationWindow.window.pageStack : null)
+                if (stack)
+                    stack.push(Qt.resolvedUrl("../pages/EditTrackPage.qml"), {track: Player.trackModel.get(index)})
             }
         },
         ActionButton{

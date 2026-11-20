@@ -62,9 +62,11 @@ Item {
         MouseArea{
             anchors.fill: parent
             onClicked: {
-                pageStack.push(Qt.resolvedUrl("../pages/TracksPage.qml"),
+                var stack = StackView.view ? StackView.view : (ApplicationWindow.window ? ApplicationWindow.window.pageStack : null)
+                if (stack)
+                    stack.push(Qt.resolvedUrl("../pages/TracksPage.qml"),
                                {artistId: nextTrackModel.get(nextTrackModel.currentIndex).artist_id,
-                                   artistName: nextTrackModel.get(nextTrackModel.currentIndex).artist});
+                                   artistName: nextTrackModel.get(nextTrackModel.currentIndex).artist})
             }
         }
     }

@@ -38,7 +38,7 @@ Page {
             ToolButton {
                 iconSource: "image://theme/gear"
                 onClicked: {
-                    pageStack.push(Qt.resolvedUrl("SettingsPage.qml"));
+                    playerPage.StackView.view.push(Qt.resolvedUrl("SettingsPage.qml"));
                 }
             }
         ]

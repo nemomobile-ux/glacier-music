@@ -60,7 +60,7 @@ Page {
 
         ArtistsPage{
             onViewTracks: {
-                pageStack.push(Qt.resolvedUrl("../pages/TracksPage.qml"), {artistId: artist_id, artistName: artist_name});
+                libraryPage.StackView.view.push(Qt.resolvedUrl("../pages/TracksPage.qml"), {artistId: artist_id, artistName: artist_name});
             }
         }
         TracksPage{
