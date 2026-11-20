@@ -95,7 +95,7 @@ Page {
                             width: parent.width
                             text: (settingsPluginPage.activePlugin === modelData)
                                   ? qsTr("Processing... %1%").arg(Math.round(settingsPluginPage.activeProgress * 100))
-                                  : qsTr("Run normalization")
+                                  : qsTr("Run")
                             enabled: settingsPluginPage.activePlugin === null
                             onClicked: {
                                 settingsPluginPage.activeError = ""
