@@ -21,7 +21,7 @@
 
 Artist::Artist(QString title, QObject* parent)
     : QObject(parent)
-    , m_title("")
+    , m_title(title)
 {
 }
 
