@@ -52,13 +52,13 @@ Collection::~Collection()
 
 void Collection::rescanCollection()
 {
-    RescanCollection* rCollection = new RescanCollection();
+    RescanCollection rCollection;
 
-    connect(rCollection, &RescanCollection::scanProcess, this, &Collection::m_rescanCollectionProgress);
-    connect(rCollection, &RescanCollection::noMusicFiles, m_rescanNotification, &Notification::close);
-    connect(rCollection, &RescanCollection::scanFinished, m_rescanNotification, &Notification::close);
+    connect(&rCollection, &RescanCollection::scanProcess, this, &Collection::m_rescanCollectionProgress);
+    connect(&rCollection, &RescanCollection::noMusicFiles, m_rescanNotification, &Notification::close);
+    connect(&rCollection, &RescanCollection::scanFinished, m_rescanNotification, &Notification::close);
     m_rescanNotification->publish();
-    rCollection->scan();
+    rCollection.scan();
 }
 
 void Collection::m_rescanCollectionProgress(QVariant progress)
