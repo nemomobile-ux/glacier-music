@@ -28,6 +28,7 @@
 #include <QtQuick/QQuickView>
 
 #include "glaciermusicplayer.h"
+#include "toolpluginmanager.h"
 #include <glacierapp.h>
 
 Q_DECL_EXPORT int main(int argc, char* argv[])
@@ -41,6 +42,9 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
 
     GlacierMusicPlayer player;
     engine->rootContext()->setContextProperty("player", &player);
+
+    ToolPluginManager toolPluginManager;
+    engine->rootContext()->setContextProperty("toolPluginManager", &toolPluginManager);
 
     QQuickWindow* window = GlacierApp::showWindow();
     window->setTitle(QObject::tr("Music"));

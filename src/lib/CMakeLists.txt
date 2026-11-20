@@ -3,17 +3,21 @@ set(SRC artist.cpp
     coverpluginmanager.cpp
     downloader.cpp
     sourcepluginmanager.cpp
+    toolpluginmanager.cpp
     track.cpp
     tracksmodel.cpp)
 
 set(HEADERS coverpluginmanager.h
-    sourcepluginmanager.h)
+    sourcepluginmanager.h
+    toolpluginmanager.h)
 
 set(PUBLIC_HEADERS artist.h
     audiofile.h
     downloader.h
     coversourceplugin.h
     musicsourceplugin.h
+    musictoolplugin.h
+    toolpluginmanager.h
     track.h
     tracksmodel.h)
 
