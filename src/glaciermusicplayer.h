@@ -35,6 +35,7 @@ class GlacierMusicPlayer : public QMediaPlayer {
 
     Q_PROPERTY(bool hasBack READ hasBack NOTIFY hasBackChanged)
     Q_PROPERTY(bool hasForward READ hasForward NOTIFY hasForwardChanged)
+    Q_PROPERTY(qreal volume READ volume WRITE setVolume NOTIFY volumeChanged)
 
     Q_PROPERTY(QAbstractListModel* trackModel READ trackModel NOTIFY trackModelChanged)
 
@@ -47,12 +48,16 @@ public:
 
     bool hasBack() { return m_hasBack; }
     bool hasForward() { return m_hasForward; }
+    qreal volume() const;
 
     Q_INVOKABLE void playPrev();
     Q_INVOKABLE void playForward();
     Q_INVOKABLE void playPause();
 
     Q_INVOKABLE QAbstractListModel* trackModel();
+
+public slots:
+    void setVolume(qreal volume);
 
 signals:
     void noMusicFiles();
@@ -61,6 +66,7 @@ signals:
 
     void hasBackChanged();
     void hasForwardChanged();
+    void volumeChanged();
 
     void trackModelChanged(int currentIndex);
 
@@ -71,7 +77,8 @@ private slots:
     void onTrackAddedToPlayList(const QModelIndex& parent, int first, int last);
     void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
 
-private:
+    void updateEffectiveVolume();
+
     QSettings* m_settings;
 
     QImage m_cover;
@@ -87,6 +94,9 @@ private:
     QString m_source;
     TracksModel* m_trackModel;
     SourcePluginManager* m_sourceManager;
+
+    qreal m_userVolume;
+    qreal m_currentTrackGain;
 };
 
 #endif // GLACIERMUSICPLAYER_H

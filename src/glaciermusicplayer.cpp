@@ -38,6 +38,8 @@ GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
     , m_source()
     , m_trackModel(nullptr)
     , m_sourceManager(new SourcePluginManager(this))
+    , m_userVolume(1.0)
+    , m_currentTrackGain(1.0)
 {
     if (m_sourceManager->getPlugins().empty()) {
         qWarning() << "dont have sources plugin";
@@ -66,8 +68,12 @@ GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
         return;
     }
 
-    const qreal savedVolume = qBound<qreal>(0.0, m_settings->value(QStringLiteral("volume"), 1.0).toReal(), 1.0);
-    m_audioOutput->setVolume(savedVolume);
+    qreal savedVolume = m_settings->value(QStringLiteral("volume"), 1.0).toReal();
+    if (savedVolume > 1.0) {
+        savedVolume /= 100.0;
+    }
+    m_userVolume = qBound<qreal>(0.0, savedVolume, 1.0);
+    updateEffectiveVolume();
 
     connect(m_sourcePlugin, &MusicSourcePlugin::hasBackChanged, this, &GlacierMusicPlayer::onHasBackChanged);
     connect(m_sourcePlugin, &MusicSourcePlugin::hasForwardChanged, this, &GlacierMusicPlayer::onHasForwardChanged);
@@ -78,7 +84,7 @@ GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
 
 GlacierMusicPlayer::~GlacierMusicPlayer()
 {
-    m_settings->setValue(QStringLiteral("volume"), m_audioOutput->volume());
+    m_settings->setValue(QStringLiteral("volume"), m_userVolume);
     m_settings->setValue(QStringLiteral("seek"), position());
     m_settings->setValue(QStringLiteral("playbackState"), playbackState());
     m_settings->sync();
@@ -129,6 +135,34 @@ void GlacierMusicPlayer::playPause()
     }
 }
 
+qreal GlacierMusicPlayer::volume() const
+{
+    return m_userVolume * 100.0;
+}
+
+void GlacierMusicPlayer::setVolume(qreal volume)
+{
+    if (volume > 1.0) {
+        volume /= 100.0;
+    }
+    volume = qBound<qreal>(0.0, volume, 1.0);
+    if (qFuzzyCompare(m_userVolume, volume)) {
+        return;
+    }
+    m_userVolume = volume;
+    updateEffectiveVolume();
+    emit volumeChanged();
+}
+
+void GlacierMusicPlayer::updateEffectiveVolume()
+{
+    if (!m_audioOutput) {
+        return;
+    }
+    const qreal effectiveVolume = qBound<qreal>(0.0, m_userVolume * m_currentTrackGain, 1.0);
+    m_audioOutput->setVolume(effectiveVolume);
+}
+
 QAbstractListModel* GlacierMusicPlayer::trackModel()
 {
     return m_trackModel;
@@ -166,6 +200,8 @@ void GlacierMusicPlayer::onCurrectTrackChanged(int currentIndex)
     if (currentTrack != nullptr) {
         m_cover = currentTrack->cover();
         emit coverChanged();
+        m_currentTrackGain = currentTrack->gain();
+        updateEffectiveVolume();
         setSource(QUrl::fromLocalFile(currentTrack->getFileName()));
         m_playing = true;
         play();
