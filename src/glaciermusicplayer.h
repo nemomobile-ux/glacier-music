@@ -86,6 +86,7 @@ private:
 
     QString m_source;
     TracksModel* m_trackModel;
+    SourcePluginManager* m_sourceManager;
 };
 
 #endif // GLACIERMUSICPLAYER_H

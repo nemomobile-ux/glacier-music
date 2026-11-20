@@ -19,6 +19,7 @@
 
 #include <QAudioOutput>
 #include <QUrl>
+#include <QtGlobal>
 
 #include "coversourceplugin.h"
 #include "glaciermusicplayer.h"
@@ -26,22 +27,24 @@
 
 GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
     : QMediaPlayer(parent)
-    , m_settings(new QSettings)
-    , m_cover(QImage("/usr/share/glacier-music/images/cover.png"))
+    , m_settings(new QSettings(this))
+    , m_cover(QImage(QStringLiteral("/usr/share/glacier-music/images/cover.png")))
+    , m_audioOutput(new QAudioOutput(this))
     , m_sourcePlugin(nullptr)
+    , m_coverPlugin(nullptr)
     , m_hasBack(false)
     , m_hasForward(false)
     , m_playing(false)
+    , m_source()
     , m_trackModel(nullptr)
-    , m_audioOutput(new QAudioOutput)
+    , m_sourceManager(new SourcePluginManager(this))
 {
-    SourcePluginManager* sources = new SourcePluginManager();
-    if (sources->getPlugins().empty()) {
+    if (m_sourceManager->getPlugins().empty()) {
         qWarning() << "dont have sources plugin";
         return;
     }
 
-    m_coverPlugin = new CoverPluginManager();
+    m_coverPlugin = new CoverPluginManager(this);
     if (m_coverPlugin->getPlugins().empty()) {
         qWarning() << "Can`t load covers plugin";
     }
@@ -51,10 +54,20 @@ GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
     //    setAudioRole(QAudio::MusicRole);
 
     //@todo: Fixup loading plugin
-    m_sourcePlugin = sources->getPluginById("localsource");
-    m_trackModel = m_sourcePlugin->tracksModel();
+    m_sourcePlugin = m_sourceManager->getPluginById(QStringLiteral("localsource"));
+    if (!m_sourcePlugin) {
+        qWarning() << "Local source plugin not found";
+        return;
+    }
 
-    m_audioOutput->setVolume(m_settings->value("volume").toInt());
+    m_trackModel = m_sourcePlugin->tracksModel();
+    if (!m_trackModel) {
+        qWarning() << "Tracks model is null";
+        return;
+    }
+
+    const qreal savedVolume = qBound<qreal>(0.0, m_settings->value(QStringLiteral("volume"), 1.0).toReal(), 1.0);
+    m_audioOutput->setVolume(savedVolume);
 
     connect(m_sourcePlugin, &MusicSourcePlugin::hasBackChanged, this, &GlacierMusicPlayer::onHasBackChanged);
     connect(m_sourcePlugin, &MusicSourcePlugin::hasForwardChanged, this, &GlacierMusicPlayer::onHasForwardChanged);
@@ -65,9 +78,9 @@ GlacierMusicPlayer::GlacierMusicPlayer(QObject* parent)
 
 GlacierMusicPlayer::~GlacierMusicPlayer()
 {
-    m_settings->setValue("volume", m_audioOutput->volume());
-    m_settings->setValue("seek", position());
-    m_settings->setValue("playbackState", playbackState());
+    m_settings->setValue(QStringLiteral("volume"), m_audioOutput->volume());
+    m_settings->setValue(QStringLiteral("seek"), position());
+    m_settings->setValue(QStringLiteral("playbackState"), playbackState());
     m_settings->sync();
 }
 
@@ -78,27 +91,40 @@ QImage GlacierMusicPlayer::cover()
 
 void GlacierMusicPlayer::playPrev()
 {
+    if (!m_trackModel) {
+        return;
+    }
     m_trackModel->setCurrentIndex(m_trackModel->currentIndex() - 1);
 }
 
 void GlacierMusicPlayer::playForward()
 {
+    if (!m_trackModel) {
+        return;
+    }
     m_trackModel->setCurrentIndex(m_trackModel->currentIndex() + 1);
 }
 
 void GlacierMusicPlayer::playPause()
 {
+    if (!m_trackModel || !m_sourcePlugin) {
+        return;
+    }
+
     if (playbackState() == PlaybackState::PlayingState) {
         pause();
         m_playing = false;
     } else {
         if (m_trackModel->rowCount() == 0) {
             m_sourcePlugin->loadPlaylist(MusicSourcePlugin::PlayMode::Random);
-            playForward();
+            if (m_trackModel->rowCount() > 0 && m_trackModel->currentIndex() == -1) {
+                m_trackModel->setCurrentIndex(0);
+            }
         } else if (m_trackModel->currentIndex() == -1) {
-            playForward();
+            m_trackModel->setCurrentIndex(0);
         } else {
-            onCurrectTrackChanged(0);
+            m_playing = true;
+            play();
         }
     }
 }
@@ -110,6 +136,9 @@ QAbstractListModel* GlacierMusicPlayer::trackModel()
 
 void GlacierMusicPlayer::onHasBackChanged()
 {
+    if (!m_sourcePlugin) {
+        return;
+    }
     if (m_hasBack != m_sourcePlugin->hasBack()) {
         m_hasBack = m_sourcePlugin->hasBack();
         emit hasBackChanged();
@@ -118,6 +147,9 @@ void GlacierMusicPlayer::onHasBackChanged()
 
 void GlacierMusicPlayer::onHasForwardChanged()
 {
+    if (!m_sourcePlugin) {
+        return;
+    }
     if (m_hasForward != m_sourcePlugin->hasForward()) {
         m_hasForward = m_sourcePlugin->hasForward();
         emit hasForwardChanged();
@@ -126,11 +158,16 @@ void GlacierMusicPlayer::onHasForwardChanged()
 
 void GlacierMusicPlayer::onCurrectTrackChanged(int currentIndex)
 {
+    if (!m_trackModel) {
+        return;
+    }
+
     Track* currentTrack = m_trackModel->getTrack(currentIndex);
     if (currentTrack != nullptr) {
         m_cover = currentTrack->cover();
         emit coverChanged();
         setSource(QUrl::fromLocalFile(currentTrack->getFileName()));
+        m_playing = true;
         play();
     } else {
         qWarning() << "Wrong track!";
@@ -139,20 +176,30 @@ void GlacierMusicPlayer::onCurrectTrackChanged(int currentIndex)
 
 void GlacierMusicPlayer::onTrackAddedToPlayList(const QModelIndex& parent, int first, int last)
 {
+    Q_UNUSED(parent)
+
+    if (!m_trackModel) {
+        return;
+    }
+
     if (first < 0) {
         first = 0;
     }
 
     for (int i = first; i <= last; i++) {
         Track* addedTrack = m_trackModel->getTrack(i);
-        if (addedTrack != nullptr) {
-            foreach (MusicCoverPlugin* plugin, m_coverPlugin->getPlugins()) {
-                plugin->getCover(addedTrack);
+        if (addedTrack != nullptr && m_coverPlugin) {
+            const auto plugins = m_coverPlugin->getPlugins();
+            for (MusicCoverPlugin* plugin : plugins) {
+                if (plugin) {
+                    plugin->getCover(addedTrack);
+                }
             }
         }
-        if (first == 0) {
-            m_trackModel->setCurrentIndex(0);
-        }
+    }
+
+    if (first == 0 && m_trackModel->currentIndex() == -1) {
+        m_trackModel->setCurrentIndex(0);
     }
 }
 
