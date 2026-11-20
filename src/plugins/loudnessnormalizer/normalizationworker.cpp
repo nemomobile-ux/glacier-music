@@ -25,12 +25,13 @@
 #include <QDebug>
 #include <QEventLoop>
 #include <QFile>
+#include <QSqlDatabase>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QStandardPaths>
+#include <QThread>
 
 #include <QtMath>
-
-#include <dbadapter.h>
 
 namespace {
 constexpr double kTargetPeak = 0.9;
