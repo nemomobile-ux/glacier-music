@@ -19,8 +19,11 @@
 
 #include "tracksmodel.h"
 
+#include <QtAlgorithms>
+
 TracksModel::TracksModel(QObject* parent)
-    : m_currentIndex(-1)
+    : QAbstractListModel(parent)
+    , m_currentIndex(-1)
 {
     m_hash.insert(Qt::UserRole, QByteArray("artist"));
     m_hash.insert(Qt::UserRole + 1, QByteArray("title"));
@@ -36,6 +39,10 @@ TracksModel::TracksModel(QObject* parent)
 
 int TracksModel::rowCount(const QModelIndex& parent) const
 {
+    Q_UNUSED(parent)
+    if (parent.isValid()) {
+        return 0;
+    }
     return m_tracks.count();
 }
 
@@ -67,7 +74,7 @@ QVariant TracksModel::data(const QModelIndex& index, int role) const
     } else if (role == Qt::UserRole + 7) {
         return item->length();
     } else if (role == Qt::UserRole + 8) {
-        return item->title();
+        return item->num();
     } else if (role == Qt::UserRole + 9) {
         return item->cover();
     }
@@ -75,9 +82,16 @@ QVariant TracksModel::data(const QModelIndex& index, int role) const
     return QVariant();
 }
 
+TracksModel::~TracksModel()
+{
+    qDeleteAll(m_tracks);
+    m_tracks.clear();
+}
+
 void TracksModel::clearPlaylist()
 {
     beginResetModel();
+    qDeleteAll(m_tracks);
     m_tracks.clear();
     m_currentIndex = -1;
     endResetModel();
@@ -93,7 +107,7 @@ void TracksModel::setCurrentIndex(int index)
 
 void TracksModel::addTrack(Track* track)
 {
-    beginInsertRows(QModelIndex(), rowCount() - 1, rowCount());
+    beginInsertRows(QModelIndex(), m_tracks.size(), m_tracks.size());
     m_tracks.push_back(track);
     endInsertRows();
 }
@@ -101,6 +115,7 @@ void TracksModel::addTrack(Track* track)
 void TracksModel::reset()
 {
     beginResetModel();
+    qDeleteAll(m_tracks);
     m_tracks.clear();
     m_currentIndex = -1;
     endResetModel();
@@ -123,7 +138,7 @@ QVariant TracksModel::get(const int idx)
     itemData.insert("genre", item->genre());
     itemData.insert("year", item->year());
     itemData.insert("length", item->length());
-    itemData.insert("track", item->title());
+    itemData.insert("track", item->num());
 
     return QVariant(itemData);
 }
