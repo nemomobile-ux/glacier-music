@@ -24,19 +24,21 @@
 
 SourcePluginManager::SourcePluginManager()
 {
-    QDir pluginsDir("/usr/lib/glacier-music/plugin/sources");
-    QList<QString> pluginsLibList = pluginsDir.entryList(QDir::Files);
+    QDir pluginsDir(QStringLiteral("/usr/lib/glacier-music/plugin/sources"));
+    const QStringList pluginsLibList = pluginsDir.entryList(QDir::Files);
 
-    for (const QString& file : std::as_const(pluginsLibList)) {
-        QPluginLoader pluginLoader("/usr/lib/glacier-music/plugin/sources/" + file);
-        QObject* plugin = pluginLoader.instance();
+    for (const QString& file : pluginsLibList) {
+        QPluginLoader* pluginLoader = new QPluginLoader(pluginsDir.absoluteFilePath(file), this);
+        QObject* plugin = pluginLoader->instance();
         if (plugin) {
             MusicSourcePlugin* sourcePlugin = qobject_cast<MusicSourcePlugin*>(plugin);
             if (sourcePlugin != nullptr) {
                 m_pluginList.push_back(sourcePlugin);
                 connect(sourcePlugin, &MusicSourcePlugin::pluginChanged, this, &SourcePluginManager::pluginDataChanged);
+                continue;
             }
         }
+        delete pluginLoader;
     }
 }
 
