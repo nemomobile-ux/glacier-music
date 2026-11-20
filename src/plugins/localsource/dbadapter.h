@@ -34,7 +34,7 @@ public:
 
     static dbAdapter& instance();
     QSqlQueryModel* getTable(QString table);
-    QSqlDatabase getDatabase() { return m_db; }
+    QSqlDatabase getDatabase();
 
     bool isValid() const;
 

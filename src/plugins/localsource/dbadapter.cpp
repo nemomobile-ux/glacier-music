@@ -49,6 +49,12 @@ dbAdapter& dbAdapter::instance()
     return *dbAdapterInstance;
 }
 
+QSqlDatabase dbAdapter::getDatabase()
+{
+    QMutexLocker locker(&lock);
+    return _getDatabase();
+}
+
 void dbAdapter::initDB(QSqlDatabase db)
 {
     if (!db.open()) {
@@ -71,7 +77,7 @@ void dbAdapter::initDB(QSqlDatabase db)
             `song_id`	INTEGER NOT NULL, \
             `time`	INTEGER NOT NULL)");
     db.exec("CREATE UNIQUE INDEX artist_idx ON artist(name)");
-    db.exec("CREATE UNIQUE INDEX song_idx ON songs(artist_id,title,album,track,year)");
+    db.exec("CREATE UNIQUE INDEX song_idx ON tracks(artist_id,title,album,track,year)");
     db.exec("CREATE UNIQUE INDEX plst_idx ON playlist(song_id,time)");
     emit baseCreate();
 }
