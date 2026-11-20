@@ -20,6 +20,14 @@
 #include "rescancollection.h"
 #include "dbadapter.h"
 
+#include <QDebug>
+#include <QDir>
+#include <QDirIterator>
+#include <QFile>
+#include <QSqlError>
+#include <QSqlQuery>
+#include <QStandardPaths>
+
 RescanCollection::RescanCollection(QObject* parent)
     : QObject(parent)
 {
@@ -41,12 +49,14 @@ void RescanCollection::scan()
 
     /*Check on removed files*/
     while (query.next()) {
-        QString fileName = query.value(1).toString();
+        const QString fileName = query.value(1).toString();
         QFile tFile(fileName);
         if (!tFile.exists()) {
             qDebug() << "!!! File not found " << fileName;
             QSqlQuery rquery(db);
-            rquery.exec("DELETE FROM tracks WHERE filename='" + fileName + "'");
+            rquery.prepare(QStringLiteral("DELETE FROM tracks WHERE filename = :filename"));
+            rquery.bindValue(QStringLiteral(":filename"), fileName);
+            rquery.exec();
         } else {
             filesInDb << fileName;
         }
@@ -96,21 +106,44 @@ void RescanCollection::scan()
 void RescanCollection::addTrackToDB(Track* track)
 {
     QSqlDatabase db = dbAdapter::instance().getDatabase();
+
+    int artistId = 0;
+    {
+        QSqlQuery artistQuery(db);
+        artistQuery.prepare(QStringLiteral("SELECT id FROM artist WHERE name = :name"));
+        artistQuery.bindValue(QStringLiteral(":name"), track->artist());
+        if (artistQuery.exec() && artistQuery.next()) {
+            artistId = artistQuery.value(0).toInt();
+        } else {
+            QSqlQuery insertArtist(db);
+            insertArtist.prepare(QStringLiteral("INSERT OR IGNORE INTO artist(name) VALUES(:name)"));
+            insertArtist.bindValue(QStringLiteral(":name"), track->artist());
+            insertArtist.exec();
+
+            QSqlQuery lookupArtist(db);
+            lookupArtist.prepare(QStringLiteral("SELECT id FROM artist WHERE name = :name"));
+            lookupArtist.bindValue(QStringLiteral(":name"), track->artist());
+            if (lookupArtist.exec() && lookupArtist.next()) {
+                artistId = lookupArtist.value(0).toInt();
+            }
+        }
+    }
+
     QSqlQuery query(db);
+    query.prepare(QStringLiteral(
+        "INSERT INTO tracks (artist_id, filename, title, album, comment, genre, track, year, length) "
+        "VALUES (:artistid, :filename, :title, :album, :comment, :genre, :track, :year, :length)"));
+    query.bindValue(QStringLiteral(":artistid"), artistId);
+    query.bindValue(QStringLiteral(":filename"), track->getFileName());
+    query.bindValue(QStringLiteral(":title"), track->title());
+    query.bindValue(QStringLiteral(":album"), track->album());
+    query.bindValue(QStringLiteral(":comment"), track->comment());
+    query.bindValue(QStringLiteral(":genre"), track->genre());
+    query.bindValue(QStringLiteral(":track"), track->num());
+    query.bindValue(QStringLiteral(":year"), track->year());
+    query.bindValue(QStringLiteral(":length"), track->length());
 
-    query.prepare("INSERT INTO tracks (`artist_id`, `filename`, `title`, `album`, `comment`, `genre`, `track`, `year`, `length`) \
-                  VALUES (:artistid, :filename, :title, :album, :comment, :genre, :track, :year, :length)");
-    query.bindValue(":artistid", track->artist());
-    query.bindValue(":filename", track->getFileName());
-    query.bindValue(":title", track->title());
-    query.bindValue(":album", track->album());
-    query.bindValue(":comment", track->comment());
-    query.bindValue(":genre", track->genre());
-    query.bindValue(":track", track->num());
-    query.bindValue(":year", track->year());
-    query.bindValue(":length", track->length());
-
-    bool ok = query.exec();
+    const bool ok = query.exec();
     if (!ok) {
         qDebug() << query.lastQuery() << query.lastError().text();
     }
