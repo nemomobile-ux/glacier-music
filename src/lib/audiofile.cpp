@@ -93,6 +93,10 @@ void AudioFile::loadTags()
     }
 
     if (title.length() < 1) {
+        title = QFileInfo(fileuri).completeBaseName();
+    }
+
+    if (title.length() < 1) {
         title = tr("Unknown Track");
     }
 }
