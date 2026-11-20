@@ -38,10 +38,12 @@ MusicBrainzConnect::MusicBrainzConnect(QObject* parent)
 
 void MusicBrainzConnect::getData(const QString artist, const QString title)
 {
-    if (title.length() > 0 && artist.length() > 0) {
-        Downloader* mbDownloader = new Downloader("https://musicbrainz.org/ws/2/recording?query=" + title + "%20artist:" + artist + "&fmt=json");
-        connect(mbDownloader, SIGNAL(stringReady(QByteArray)), this, SLOT(dataReady(QByteArray)));
+    if (!title.isEmpty() && !artist.isEmpty()) {
+        Downloader* mbDownloader = new Downloader(QStringLiteral("https://musicbrainz.org/ws/2/recording?query=") + title + QStringLiteral("%20artist:") + artist + QStringLiteral("&fmt=json"), this);
+        connect(mbDownloader, &Downloader::stringReady, this, &MusicBrainzConnect::dataReady);
         mbDownloader->loadData();
+    } else {
+        deleteLater();
     }
 }
 
@@ -51,14 +53,15 @@ void MusicBrainzConnect::dataReady(QByteArray answer)
     QJsonObject data_obj = data_doc.object();
     QJsonArray recordingsArray = data_obj["recordings"].toArray();
 
-    if (recordingsArray.count() == 0) {
-        answerNotCorrect();
+    if (recordingsArray.isEmpty()) {
+        emit answerNotCorrect();
+        deleteLater();
         return;
     }
 
     QJsonObject songObject = recordingsArray.first().toObject();
-    m_song.insert("title", songObject["title"].toString());
-    m_song.insert("id", songObject["id"].toString());
+    m_song.insert(QStringLiteral("title"), songObject[QStringLiteral("title")].toString());
+    m_song.insert(QStringLiteral("id"), songObject[QStringLiteral("id")].toString());
 
     // TODO: Add artist info parse
     /*QJsonArray f_artistObject = songObject["artist-credit"].toArray();
@@ -67,31 +70,46 @@ void MusicBrainzConnect::dataReady(QByteArray answer)
     qDebug() << artistObject["artist"].toString();*/
 
     /*Load album data*/
-    QJsonArray f_releases = songObject["releases"].toArray();
+    QJsonArray f_releases = songObject[QStringLiteral("releases")].toArray();
+    if (f_releases.isEmpty()) {
+        emit answerNotCorrect();
+        deleteLater();
+        return;
+    }
     QJsonObject releases = f_releases.first().toObject();
 
-    m_song.insert("release_id", releases["id"].toString());
-    m_song.insert("release_title", releases["title"].toString());
+    m_song.insert(QStringLiteral("release_id"), releases[QStringLiteral("id")].toString());
+    m_song.insert(QStringLiteral("release_title"), releases[QStringLiteral("title")].toString());
 
-    QFile cover(m_covers_dir + "/" + m_song.value("release_id") + ".jpg");
+    const QString releaseId = m_song.value(QStringLiteral("release_id"));
+    if (releaseId.isEmpty()) {
+        emit answerNotCorrect();
+        deleteLater();
+        return;
+    }
+
+    const QString coverPath = m_covers_dir + "/" + releaseId + ".jpg";
+    QFile cover(coverPath);
     if (!cover.exists()) {
         emit downloadCover();
-        loadCover(m_song.value("release_id"));
+        loadCover(releaseId);
     } else {
-        emit coverReady(m_covers_dir + "/" + m_song.value("release_id") + ".jpg");
+        emit coverReady(coverPath);
+        deleteLater();
     }
 }
 
 void MusicBrainzConnect::loadCover(QString releaseId)
 {
-    if (releaseId.length() == 0) {
+    if (releaseId.isEmpty()) {
+        deleteLater();
         return;
     }
 
-    qDebug() << "Load cover form " << QString("https://coverartarchive.org/release/" + releaseId);
+    qDebug() << "Load cover form " << QStringLiteral("https://coverartarchive.org/release/") + releaseId;
 
-    Downloader* cbDownloader = new Downloader("https://coverartarchive.org/release/" + releaseId);
-    connect(cbDownloader, SIGNAL(stringReady(QByteArray)), this, SLOT(coverNetworkData(QByteArray)));
+    Downloader* cbDownloader = new Downloader(QStringLiteral("https://coverartarchive.org/release/") + releaseId, this);
+    connect(cbDownloader, &Downloader::stringReady, this, &MusicBrainzConnect::coverNetworkData);
     cbDownloader->loadData();
 }
 
@@ -99,37 +117,57 @@ void MusicBrainzConnect::coverNetworkData(QByteArray answer)
 {
     QJsonDocument cover_doc = QJsonDocument::fromJson(answer);
     QJsonObject cover_obj = cover_doc.object();
-    QJsonArray coversArray = cover_obj["images"].toArray();
+    QJsonArray coversArray = cover_obj[QStringLiteral("images")].toArray();
+    if (coversArray.isEmpty()) {
+        deleteLater();
+        return;
+    }
     QJsonObject cover = coversArray.first().toObject();
 
-    if (!cover["image"].toString().isEmpty()) {
-        downloadCoverImage(cover["image"].toString());
+    if (!cover[QStringLiteral("image")].toString().isEmpty()) {
+        downloadCoverImage(cover[QStringLiteral("image")].toString());
+    } else {
+        deleteLater();
     }
 }
 
 void MusicBrainzConnect::downloadCoverImage(QString coverURL)
 {
     qDebug() << "Start download " << coverURL;
-    QString saveFilePath = m_covers_dir + "/" + m_song.value("release_id") + ".jpg";
+    const QString saveFilePath = m_covers_dir + "/" + m_song.value(QStringLiteral("release_id")) + ".jpg";
 
-    Downloader* imageDownloader = new Downloader(coverURL);
-    connect(imageDownloader, SIGNAL(stringReady(QByteArray)), this, SLOT(onFinishedDownloadCover(QByteArray)));
-    connect(imageDownloader, SIGNAL(downloadProgress(float)), this, SIGNAL(downloadCoverProgress(float)));
+    Downloader* imageDownloader = new Downloader(coverURL, this);
+    connect(imageDownloader, &Downloader::stringReady, this, &MusicBrainzConnect::onFinishedDownloadCover);
+    connect(imageDownloader, &Downloader::downloadProgress, this, &MusicBrainzConnect::downloadCoverProgress);
     imageDownloader->loadData();
 
-    m_coverFile = new QFile;
-    m_coverFile->setFileName(saveFilePath);
-    m_coverFile->open(QIODevice::WriteOnly);
+    m_coverFile = new QFile(saveFilePath, this);
+    if (!m_coverFile->open(QIODevice::WriteOnly)) {
+        delete m_coverFile;
+        m_coverFile = nullptr;
+        deleteLater();
+        return;
+    }
 }
 
 void MusicBrainzConnect::onFinishedDownloadCover(QByteArray answer)
 {
-    if (answer.size() > 0) {
+    const QString saveFilePath = m_covers_dir + "/" + m_song.value(QStringLiteral("release_id")) + ".jpg";
+
+    if (answer.size() > 0 && m_coverFile) {
         m_coverFile->write(answer);
         m_coverFile->close();
-        m_coverFile->deleteLater();
-        emit coverReady(m_covers_dir + "/" + m_song.value("release_id") + ".jpg");
+        delete m_coverFile;
+        m_coverFile = nullptr;
+        emit coverReady(saveFilePath);
     } else {
         qDebug() << Q_FUNC_INFO << "Got empty answer";
+        if (m_coverFile) {
+            m_coverFile->close();
+            m_coverFile->remove();
+            delete m_coverFile;
+            m_coverFile = nullptr;
+        }
     }
+    deleteLater();
 }

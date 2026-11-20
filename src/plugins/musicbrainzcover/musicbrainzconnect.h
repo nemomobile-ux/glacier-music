@@ -47,9 +47,9 @@ private slots:
 private:
     QString m_covers_dir;
     QMap<QString, QString> m_song;
-    QFile* m_coverFile;
+    QFile* m_coverFile = nullptr;
 
-    bool m_redirect;
+    bool m_redirect = false;
 
     void downloadCoverImage(QString coverURL);
 };
