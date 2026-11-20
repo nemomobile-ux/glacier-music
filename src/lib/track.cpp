@@ -46,11 +46,11 @@ Track::Track(const QString file)
             if (!trackFile->isValid) {
                 emit trackFileNotFound();
                 qDebug() << "File " << file << " is bad";
-                delete (trackFile);
+                delete trackFile;
                 return;
-            } else {
-                qDebug() << trackFile->artist << trackFile->album;
             }
+
+            qDebug() << trackFile->artist << trackFile->album;
 
             m_artist = trackFile->artist;
             m_title = trackFile->title;
@@ -61,6 +61,8 @@ Track::Track(const QString file)
             m_year = trackFile->year;
 
             m_length = trackFile->length;
+
+            delete trackFile;
         }
     }
 }
