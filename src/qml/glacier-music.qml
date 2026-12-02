@@ -86,15 +86,11 @@ ApplicationWindow {
         playbackStatus: (Player.state == 1) ? Mpris.Playing : Mpris.Paused
 
         onArtistChanged: {
-            var metadata = mprisPlayer.metadata
-            metadata[Mpris.metadataToString(Mpris.Artist)] = [artist] // List of strings
-            mprisPlayer.metadata = metadata
+            mprisPlayer.metaData.contributingArtist = [artist] // List of strings
         }
 
         onSongChanged: {
-            var metadata = mprisPlayer.metadata
-            metadata[Mpris.metadataToString(Mpris.Title)] = song // String
-            mprisPlayer.metadata = metadata
+            mprisPlayer.metaData.title = song
         }
     }
 
