@@ -1,0 +1,10 @@
+name: clang-format Check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+jobs:
+  clang-format:
+    uses: nemomobile-ux/.github/.github/workflows/clang-format.yml@v1
