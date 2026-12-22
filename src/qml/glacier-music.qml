@@ -72,6 +72,7 @@ ApplicationWindow {
 
         serviceName: "glacier-music"
         identity: "Glacier Music"
+        desktopEntry: "glacier-music"
         supportedUriSchemes: ["file"]
         supportedMimeTypes: ["audio/x-wav", "audio/x-vorbis+ogg", "audio/mpeg"]
 
