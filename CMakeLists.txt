@@ -29,6 +29,12 @@ endif()
 
 add_subdirectory(src)
 
+option(BUILD_TESTS "Build the tests" OFF)
+if(BUILD_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
+endif()
+
 
 install(DIRECTORY images
 	DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/glacier-music)

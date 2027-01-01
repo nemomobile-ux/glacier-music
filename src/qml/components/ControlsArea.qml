@@ -56,7 +56,7 @@ Item{
             }
         }
 
-        source: "image://theme/align-justify"
+        source: "image://theme/align-justify?" + Theme.textColor
     }
 
     Image{
@@ -77,7 +77,7 @@ Item{
             onClicked: Player.playPrev();
         }
 
-        source: "image://theme/backward"
+        source: "image://theme/backward?" + Theme.textColor
     }
 
     Image{
@@ -87,9 +87,9 @@ Item{
 
         anchors.centerIn: parent;
 
-        source: (Player.state == 1) ?
-                    "image://theme/pause" :
-                    "image://theme/play"
+        source: ((Player.state == 1) ?
+                     "image://theme/pause?" :
+                     "image://theme/play?") + Theme.textColor
 
         MouseArea{
             anchors.fill: parent
@@ -109,7 +109,7 @@ Item{
             verticalCenter: playPauseBtn.verticalCenter
         }
 
-        source: "image://theme/forward"
+        source: "image://theme/forward?" + Theme.textColor
 
         MouseArea{
             anchors.fill: parent
@@ -129,7 +129,7 @@ Item{
             verticalCenter: playPauseBtn.verticalCenter
         }
 
-        source: "image://theme/volume-up"
+        source: "image://theme/volume-up?" + Theme.textColor
 
         MouseArea{
             anchors.fill: parent
